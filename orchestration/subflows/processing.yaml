@@ -1,0 +1,39 @@
+id: processing
+namespace: de_project
+
+inputs:
+  - id: year
+    type: INT
+    defaults: 2025
+
+tasks:
+  - id: create_bq_dataset
+    type: io.kestra.plugin.gcp.bigquery.CreateDataset
+    projectId: "{{ kv('GCP_PROJECT_ID') }}"
+    serviceAccount: "{{ kv('GCP_CREDS') }}"
+    location: "{{ kv('GCP_LOCATION') }}"
+    name: "{{kv('GCP_DATASET')}}_{{ inputs.year }}"
+    ifExists: SKIP
+
+  - id: namespace
+    type: io.kestra.plugin.core.namespace.DownloadFiles
+    namespace: de_project
+    files:
+      - dataproc.py
+
+  - id: upload_script
+    type: io.kestra.plugin.gcp.gcs.Upload
+    serviceAccount: "{{ kv('GCP_CREDS') }}"
+    from: "{{ outputs.namespace.files['/dataproc.py'] }}"
+    to: "gs://{{ kv('GCP_BUCKET_NAME') }}/scripts/process_traffic_data.py"
+
+  - id: run_pyspark
+    type: io.kestra.plugin.gcp.dataproc.batches.PySparkSubmit
+    name: "traffic-{{ inputs.year }}-{{ execution.id }}"
+    serviceAccount: "{{ kv('GCP_CREDS') }}"
+    projectId: "{{ kv('GCP_PROJECT_ID') }}"
+    region: "{{ kv('GCP_LOCATION') }}"
+    mainPythonFileUri: "gs://{{ kv('GCP_BUCKET_NAME') }}/scripts/process_traffic_data.py"
+    args:
+      - "--year"
+      - "{{ inputs.year }}"

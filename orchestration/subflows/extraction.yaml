@@ -1,0 +1,29 @@
+id: extraction
+namespace: de_project
+
+inputs:
+  - id: year
+    type: INT
+    defaults: 2025
+
+tasks:
+  - id: extract_data
+    type: io.kestra.plugin.scripts.python.Commands
+    namespaceFiles:
+      enabled: true
+      include:
+        - load_data.py
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+    containerImage: python:3.11
+    env:
+      GOOGLE_APPLICATION_CREDENTIALS: "{{ kv('GCP_CREDS') }}"
+    beforeCommands:
+      - apt-get update
+      - apt-get install -y ca-certificates openssl
+      - update-ca-certificates
+      - pip install requests
+      - pip install beautifulsoup4
+      - pip install google-cloud-storage
+    commands:
+      - python load_data.py --year {{ inputs.year }}

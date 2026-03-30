@@ -1,0 +1,12 @@
+# Terraform state files
+*.tfstate
+*.tfstate.backup
+.terraform/
+.terraform.lock.hcl
+
+# Service account key 
+./terraform/keys/my-creds.json
+
+# Python artifacts
+__pycache__/
+*.pyc

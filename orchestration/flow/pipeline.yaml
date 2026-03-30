@@ -1,0 +1,39 @@
+id: pipeline
+namespace: de_project
+
+inputs:
+  - id: year
+    type: INT
+    defaults: 2025
+
+  - id: dbt_command
+    type: SELECT
+    allowCustomValue: true
+    defaults: dbt build
+    values:
+      - dbt build
+      - dbt debug 
+
+tasks:
+  - id: extraction
+    type: io.kestra.plugin.core.flow.Subflow
+    namespace: de_project
+    flowId: extraction
+    inputs:
+      year: "{{ inputs.year }}"
+
+  - id: loading
+    type: io.kestra.plugin.core.flow.Subflow
+    namespace: de_project
+    flowId: processing
+    transmitFailed: false
+    inputs:
+      year: "{{ inputs.year }}"
+
+  - id: transformation
+    type: io.kestra.plugin.core.flow.Subflow
+    namespace: de_project
+    flowId: transformation
+    inputs:
+      year: "{{ inputs.year }}"
+      dbt_command: "{{ inputs.dbt_command }}"
