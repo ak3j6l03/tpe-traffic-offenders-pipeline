@@ -26,7 +26,7 @@ By aggregating the data yearly and visualizing it in a dashboard, the goal is to
 
 This is a hybrid data pipeline. Initial data processing (cleaning and merging) is done using PySpark in an ETL style, then analytics transformations are performed in BigQuery using dbt in an ELT style. Orchestration and job management are handled by Kestra running in Docker Compose. This pipeline provides an end-to-end flow from raw data extraction to dashboard visualization.
 
-## Dataset Sources
+## Data Sources
 
 The data used for this project was obtained from the [Taiwan Government Open Data Platform](https://data.gov.tw/dataset/148203).  
 
@@ -175,10 +175,6 @@ orchestration/
 
 ![alt text](images/flow.png) 
 
-
-
-
-
 The pipeline is structured with a parent flow (`pipeline.yml`) that triggers three subflows sequentially:
 
 - Extraction (`extraction.yml`) → collects raw data and uploads to GCS
@@ -200,7 +196,7 @@ The parent flow passes runtime parameters such as **year** and **dbt_command** t
     - Uploads the PySpark script to GCS
     - Submits a Dataproc PySpark batch job to process raw data from GCS and write cleaned data into BigQuery
 
-    > [!NOTE]   
+    >💡**Note:** <br>
     > Kestra may occasionally mark the `run_pyspark` task as failed even though the Dataproc batch job completes successfully. This is a reporting issue in Kestra, not a failure of the job itself.
 
 - **Transformation:**
@@ -239,7 +235,7 @@ Looker Studio is used to build dashboards on top of the cumulative reporting tab
 
 ### Prerequisites
 * Google Cloud Platform account
-* Downloaded service account JSON key stored locally  
+* GCP and Dataproc service account
 * Terraform installed
 * Docker and Docker Compose installed
 * Git installed
@@ -248,30 +244,66 @@ Looker Studio is used to build dashboards on top of the cumulative reporting tab
 
 1. Clone the Project Repository
     ```bash
-    git clone <repository-url>
-    cd terraform
+    git clone https://github.com/ak3j6l03/tpe-traffic-offenders-pipeline.git
+    cd tpe-traffic-offenders-pipeline
     ```
 
 2. Terraform Deployment
 
-    Update variables.tf with your GCP project ID and region
+    Update `variables.tf` with your GCP project ID and region
 
     ```bash
     # Initialize
+    cd teraform
     terraform init
 
     # Apply configuration
     terraform apply
     ```
+    Type `yes` when prompted.
 
- 4.
+3. Start Kestra
 
- 5. Run the pipeline via Kestra
- - Parent flow: pipeline
- - Subflows: extraction -> processing -> transformation
- Input arguments like 'year' and 'dbt_command' can be set in the parent flow
+    ```bash
+    cd orchestration/docker
+    docker-compose up -d
+    ```
+    Access Kestra UI at http://localhost:8080 <br>
+    Default username: admin@kestra.io, Password: Admin1234
 
- 6. View the dashboard
+4. Store Secrets in Kestra KV
+
+    Manually add all required sensitive values to the Kestra KV store under the same namespace as your flows.
+    ![alt text](images/kvs.png)
+    
+5. Import Flows and Load Scripts
+
+    - Import the pipeline YAML files from the `flows/` and `subflows/` directories into Kestra.  
+    - Upload the required Python scripts (e.g., `load_data.py` and `dataproc.py`) as **namespace files** so they can be accessed during execution.
+
+6. Run the Pipeline via Kestra
+    - Parent flow: pipeline
+    - Subflows: extraction -> processing -> transformation
+    
+    Input arguments like `year` and `dbt_command` can be set in the parent flow
+
+7. View the Dashboard
     
     Open Looker Studio dashboard connected to the cumulative BigQuery tables:
  [View Dashboard](https://lookerstudio.google.com/s/i1nXvl1kNYY)
+
+## Future Improvements
+
+- **CI/CD Integration:**  
+  Implement CI/CD pipelines (e.g., GitHub Actions) to automate dbt testing, builds, and deployment.
+
+- **Expand Data Coverage:**  
+  The current dataset focuses on Taipei only. More comprehensive analysis would require the government to expand data collection to include multiple cities.
+
+- **Pipeline Scheduling:**  
+  Add automated triggers and backfill capabilities in Kestra to support scheduled runs (e.g., monthly ingestion and yearly aggregation).
+
+## Observations
+
+- The dashboard highlights that **driving without a license** is a significant violation pattern and may require stricter enforcement.  
+- The pipeline is designed to support both **monthly updates** (as new data is released) and **yearly analysis** for trend exploration.
